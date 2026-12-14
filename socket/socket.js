@@ -1,221 +1,288 @@
+
 const User = require("../models/userModel");
 const Room = require("../models/roomModel");
 const Massage = require("../models/massageModel");
 const Groups = require("../models/groupChatModel");
 const Block = require("../models/blockModel");
 
-const onlineUsers = [];
+const onlineUsers = new Map();
+
 module.exports = (io) => {
-  //online check
   io.on("connection", async (socket) => {
-    console.log("a user connected", socket.id);
-    const friend = [];
+    console.log("User connected:", socket.id);
 
-    const userID = socket.user.userId;
-    socket.join(userID.toString());
-    if (!onlineUsers.includes(userID.toString())) {
-      onlineUsers.push(userID.toString());
-    }
+    try {
+      const userID = socket.user.userId.toString();
 
-    console.log("onlineUsers", onlineUsers);
+      socket.join(userID);
 
-    const roomlist = await Room.find({
-      $or: [{ userOneID: userID }, { userTwoID: userID }],
-    });
-    const array = [...roomlist];
-    array.forEach((e) => {
-      if (e.userOneID.toString() === userID.toString()) {
-        friend.push(e.userTwoID.toString());
-        console.log(e.userOneID);
-      } else {
-        friend.push(e.userOneID.toString());
-        console.log(e.userTwoID.toString());
+      // =========================================
+      // ONLINE CONNECTION TRACKING
+      // =========================================
+
+      let userSockets = onlineUsers.get(userID);
+
+      const isFirstConnection = !userSockets;
+
+      if (!userSockets) {
+        userSockets = new Set();
+        onlineUsers.set(userID, userSockets);
       }
-    });
-    io.to(friend).emit("onlineStatus", {
-      userID,
-      status: true,
-    });
 
-    console.log(friend);
+      userSockets.add(socket.id);
 
-//_______________________________________________________________
+      console.log("Online users:", [...onlineUsers.keys()]);
 
-    //join room event
-    socket.on("joinRoom", async (roomId) => {
-      const room = await Room.findById(roomId);
+      // =========================================
+      // FIND FRIENDS
+      // =========================================
 
-      console.log("roomId", roomId);
-      try {
-        const room = await Room.findById(roomId);
-        const group = await Groups.findById(roomId);
+      const roomlist = await Room.find({
+        $or: [
+          { userOneID: userID },
+          { userTwoID: userID },
+        ],
+      });
 
-        if (!room && !group) {
-          console.log(`No room or group found with ID ${roomId}.`);
-          throw new Error("Room or group not found");
+      const friend = [];
+
+      roomlist.forEach((room) => {
+        const userOne = room.userOneID.toString();
+        const userTwo = room.userTwoID.toString();
+
+        const friendID =
+          userOne === userID ? userTwo : userOne;
+
+        if (!friend.includes(friendID)) {
+          friend.push(friendID);
         }
+      });
 
-        socket.join(roomId);
-        console.log(`User ${socket.id} joined room ${roomId}`);
-      } catch (error) {
-        console.log(error);
-      }
-    });
+      console.log("Friends:", friend);
 
-//_________________________________________________________
+      // =========================================
+      // SEND EXISTING ONLINE FRIENDS TO NEW USER
+      // =========================================
 
-    //send message event
-    socket.on("send-message", async (data) => {
-      const { roomId, senderId, message } = data;
-      if (!roomId || !senderId || !message) {
-        console.log("Invalid message data:", data);
-        return;
-      }
-      const senderName = await User.findById(senderId).select("name");
-      const roomSearch = await Room.findById(roomId);
-      console.log("roomSearch", roomSearch);
-      if (roomSearch) {
-        const userId1 = senderId;
-        const userId2 =
-          roomSearch.userOneID.toString() === senderId
-            ? roomSearch.userTwoID.toString()
-            : roomSearch.userOneID.toString();
-        console.log("userId1", userId1);
-        console.log("userId2", userId2);
-        const Blocked = await Block.findOne({
-          $or: [
-            {
-              blockerId: userId1,
-              blockId: userId2,
-            },
-            {
-              blockerId: userId2,
-              blockId: userId1,
-            },
-          ],
+      const onlineFriends = friend
+        .filter((friendID) => onlineUsers.has(friendID))
+        .map((friendID) => ({
+          userID: friendID,
+          status: true,
+        }));
+
+      socket.emit("sendOnlinedUsers", onlineFriends);
+
+      // =========================================
+      // NOTIFY FRIENDS THAT USER IS ONLINE
+      // =========================================
+
+      if (isFirstConnection) {
+        friend.forEach((friendID) => {
+          io.to(friendID).emit("onlineStatus", {
+            userID,
+            status: true,
+          });
         });
-        console.log(Blocked);
-        if (Blocked) {
-          if (Blocked.blockId === userId1 && Blocked.blockerId === userId2) {
-            console.log("You cannot message this user, you are blocked");
-            return;
-          } else if (
-            Blocked.blockerId === userId1 &&
-            Blocked.blockId === userId2
-          ) {
-            console.log(
-              "You cannot message this user, unblock to send message",
-            );
+      }
+
+      // =========================================
+      // JOIN ROOM
+      // =========================================
+
+      socket.on("joinRoom", async (roomId) => {
+        try {
+          const room = await Room.findById(roomId);
+          const group = room ? null : await Groups.findById(roomId);
+
+          if (!room && !group) {
+            console.log("Room or group not found:", roomId);
             return;
           }
-        }
-      }
 
-      console.log(
-        `User ${senderId} sent message to room ${roomId}: ${message}`,
-      );
-      const massage = await Massage.create({
-        senderId,
-        roomId,
-        massage: message,
-        senderName: senderName.name,
-      });
-      io.to(roomId).emit("receive-message", {
-        senderId,
-        massage: message,
-        roomId,
-        senderName: senderName.name,
+          socket.join(roomId);
+
+          console.log(
+            `User ${userID} joined room ${roomId}`
+          );
+        } catch (error) {
+          console.error("Join room error:", error.message);
+        }
       });
 
-//____________________________________________________________________________
+      // =========================================
+      // SEND MESSAGE
+      // =========================================
 
-      //need update for group chat
-      //use if else
-      console.log(`Message sent to room ${roomId}:`, massage._id);
-      const room = await Room.findById(roomId);
-      const group = await Groups.findById(roomId);
+      socket.on("send-message", async (data) => {
+        try {
+          const { roomId, senderId, message } = data;
 
-      if (room) {
-        const rooms = await Room.findByIdAndUpdate(
-          roomId,
-          { latestMessage: massage._id },
-          { new: true },
-        );
+          // Never trust a client-supplied sender ID.
+          if (
+            !roomId ||
+            !senderId ||
+            !message ||
+            senderId.toString() !== userID
+          ) {
+            console.log("Invalid message data:", data);
+            return;
+          }
 
-        const updatedRoom =
-          await Room.findById(roomId).populate("latestMessage");
+          const senderName = await User.findById(senderId)
+            .select("name");
 
-        if (!rooms) return;
-        console.log("emmit to:", rooms.userOneID, rooms.userTwoID);
-        console.log(`Updated latest message for room ${roomId}:`, updatedRoom);
-        io.to(rooms.userOneID.toString()).emit("room-update", updatedRoom);
-        io.to(rooms.userTwoID.toString()).emit("room-update", updatedRoom);
-      }
-      if (group) {
-        const groups = await Groups.findByIdAndUpdate(
-          roomId,
-          { latestMessage: massage._id },
-          { new: true },
-        );
-        const updatedGroup =
-          await Groups.findById(roomId).populate("latestMessage");
+          if (!senderName) return;
 
-        const memberList = updatedGroup.member;
-        console.log(memberList);
+          const roomSearch = await Room.findById(roomId);
 
-        if (!groups) return;
-        console.log("emmit to:", updatedGroup);
-        for (let i = 0; i < memberList.length; i++) {
-          console.log(memberList[i].userID);
-          io.to(memberList[i].userID).emit("group-update", updatedGroup);
+          if (roomSearch) {
+            const userId1 = userID;
+
+            const userId2 =
+              roomSearch.userOneID.toString() === userID
+                ? roomSearch.userTwoID.toString()
+                : roomSearch.userOneID.toString();
+
+            const blocked = await Block.findOne({
+              $or: [
+                {
+                  blockerId: userId1,
+                  blockId: userId2,
+                },
+                {
+                  blockerId: userId2,
+                  blockId: userId1,
+                },
+              ],
+            });
+
+            if (blocked) {
+              console.log("Message blocked.");
+              return;
+            }
+          }
+
+          const massage = await Massage.create({
+            senderId: userID,
+            roomId,
+            massage: message,
+            senderName: senderName.name,
+          });
+
+          io.to(roomId).emit("receive-message", {
+            senderId: userID,
+            massage: message,
+            roomId,
+            senderName: senderName.name,
+          });
+
+          // =========================================
+          // UPDATE PRIVATE ROOM
+          // =========================================
+
+          if (roomSearch) {
+            const updatedRoom = await Room.findByIdAndUpdate(
+              roomId,
+              { latestMessage: massage._id },
+              { new: true }
+            ).populate("latestMessage");
+
+            if (updatedRoom) {
+              io.to(updatedRoom.userOneID.toString())
+                .emit("room-update", updatedRoom);
+
+              io.to(updatedRoom.userTwoID.toString())
+                .emit("room-update", updatedRoom);
+            }
+          }
+
+          // =========================================
+          // UPDATE GROUP
+          // =========================================
+
+          else {
+            const group = await Groups.findById(roomId);
+
+            if (group) {
+              const updatedGroup =
+                await Groups.findByIdAndUpdate(
+                  roomId,
+                  { latestMessage: massage._id },
+                  { new: true }
+                ).populate("latestMessage");
+
+              if (updatedGroup) {
+                updatedGroup.member.forEach((member) => {
+                  io.to(member.userID.toString())
+                    .emit("group-update", updatedGroup);
+                });
+              }
+            }
+          }
+
+        } catch (error) {
+          console.error("Send message error:", error.message);
         }
-      }
-    });
-
-//_____________________________________________________________________
-
-    //online Check
-
-    socket.on("isUserOnline", async () => {
-      const onlinefriend = [];
-      console.log("friend", friend);
-      console.log("onlineUsers", onlineUsers);
-      for (let i = 0; i < friend.length; i++) {
-        if (onlineUsers.includes(friend[i])) {
-          onlinefriend.push(friend[i]);
-        }
-      }
-      if (onlinefriend.length > 0) {
-        console.log("onlinefriend", onlinefriend);
-      } else {
-        console.log(null);
-      }
-
-      const modifiedArray = [];
-      onlinefriend.forEach((e) => {
-        modifiedArray.push({ userID: e, status: true });
       });
-      console.log(modifiedArray);
 
-      io.to(userID.toString()).emit("sendOnlinedUsers", modifiedArray);
-    });
+      // =========================================
+      // CHECK ONLINE FRIENDS
+      // =========================================
 
-//__________________________________________________________________________
+      socket.on("isUserOnline", () => {
+        const onlineFriends = friend
+          .filter((friendID) => onlineUsers.has(friendID))
+          .map((friendID) => ({
+            userID: friendID,
+            status: true,
+          }));
 
-    //diconnecting
+        socket.emit("sendOnlinedUsers", onlineFriends);
+      });
 
-    socket.on("disconnecting", async () => {
-      const indexOfUser = onlineUsers.indexOf(userID.toString());
-      console.log("index", indexOfUser);
-      onlineUsers.splice(indexOfUser, 1);
-      console.log(onlineUsers);
+      // =========================================
+      // DISCONNECT
+      // =========================================
 
-      io.to(friend).emit("statusOffline", userID.toString());
-    });
+      socket.on("disconnect", () => {
+        const userSockets = onlineUsers.get(userID);
 
-    //disconnect event
-    socket.on("disconnect", () => {
-      console.log("Disconnected:", socket.id);
-    });
+        if (!userSockets) return;
+
+        userSockets.delete(socket.id);
+
+        // Other browsers/devices are still connected.
+        if (userSockets.size > 0) {
+          console.log(
+            "User still online:",
+            userID,
+            "Connections:",
+            userSockets.size
+          );
+
+          return;
+        }
+
+        // No connections remain.
+        onlineUsers.delete(userID);
+
+        console.log("User offline:", userID);
+
+        friend.forEach((friendID) => {
+          io.to(friendID).emit(
+            "statusOffline",
+            userID
+          );
+        });
+
+        console.log("Online users:", [...onlineUsers.keys()]);
+      });
+
+    } catch (error) {
+      console.error("Socket connection error:", error);
+
+      socket.disconnect(true);
+    }
   });
 };

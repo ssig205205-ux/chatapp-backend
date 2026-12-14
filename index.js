@@ -2,7 +2,8 @@ const express = require("express");
 const cors = require("cors");
 const app = express();
 const mongoose = require("mongoose");
-
+const dotenv = require("dotenv");
+dotenv.config();
 app.use(cors({
   origin:[ "http://localhost:5173", "http://localhost:5174" ],
   credentials: true
@@ -22,7 +23,7 @@ const roomRoute = require("./routes/roomRoute");
 const mRoute = require("./routes/mRoutes");
 const authMiddleWare = require("./middleWare/httpAuth");
 const socketAuth = require("./middleWare/socketIoAuth");
-const mongoDbUrl = "mongodb://localhost:27017/Chat";
+const mongoDbUrl = process.env.DataBase_URL;
 
 
 app.use("/api", S_LRoute);

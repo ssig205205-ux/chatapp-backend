@@ -17,23 +17,24 @@ const Login = async (req, res) => {
     const token = await User.Login(email, password);
     const user = await User.findOne({ email }).select("-password");
     res.cookie("token", token, {
-        httpOnly: true,
-        secure: false,
-        sameSite: "strict",
-        maxAge: 7 * 24 * 60 * 60 * 1000
-    }) 
+      httpOnly: true,
+      secure: true,
+      sameSite: "none",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
 
     res.status(200).json({ token, user });
   } catch (error) {
     res.status(400).json({ error: error.message });
-  }}
+  }
+};
 
 const Logout = async (req, res) => {
   try {
     res.clearCookie("token", {
       httpOnly: true,
-      secure: false,
-      sameSite: "strict"
+      secure: true,
+      sameSite: "none",
     });
     res.status(200).json({ message: "Logged out successfully" });
   } catch (error) {
@@ -42,8 +43,7 @@ const Logout = async (req, res) => {
 };
 
 module.exports = {
-    Singup,
-    Login,
-    Logout
-   
-  }
+  Singup,
+  Login,
+  Logout,
+};

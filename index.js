@@ -5,10 +5,10 @@ const mongoose = require("mongoose");
 const dotenv = require("dotenv");
 dotenv.config();
 app.use(cors({
-  origin:[ "http://localhost:5173", "http://localhost:5174" ],
+  origin:[ "http://localhost:5173", "http://localhost:5174","http://localhost:4173" ],
   credentials: true
 }));
-const PORT = 5000;
+const PORT = process.env.PORT;
 const http = require("http");
 const { Server } = require("socket.io");
 const { Socket } = require("dgram");
@@ -35,7 +35,7 @@ app.use("/api", mRoute);
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin:[ "http://localhost:5173", "http://localhost:5174" ],
+    origin:[ "http://localhost:5173", "http://localhost:5174", "http://localhost:4173"],
     methods: ["GET", "POST"],
     credentials: true,
   },

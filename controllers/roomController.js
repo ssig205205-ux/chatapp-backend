@@ -52,7 +52,6 @@ const createRoom = async (req, res) => {
     return res.status(400).json({ message: "Room already exists" });
   }
   const RoomName = `${userOne.name}&${userTwo.name}`;
-  
 
   try {
     const room = await Room.create({
@@ -116,16 +115,14 @@ const findUser = async (req, res) => {
         .json({ message: "you cannot enter your own email" });
     }
     const existingRoom = await Room.findOne({
-    $or: [
-      { userOneID: userId, userTwoID: findedUser },
-      { userOneID: findedUser, userTwoID: userId },
-    ],
-  });
-  if(existingRoom){
-     return res
-        .status(400)
-        .json({ message: "This room is already existed" });
-  }
+      $or: [
+        { userOneID: userId, userTwoID: findedUser },
+        { userOneID: findedUser, userTwoID: userId },
+      ],
+    });
+    if (existingRoom) {
+      return res.status(400).json({ message: "This room is already existed" });
+    }
 
     res.status(200).json(user);
   } catch (error) {

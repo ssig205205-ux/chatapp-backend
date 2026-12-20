@@ -1,4 +1,3 @@
-
 const User = require("../models/userModel");
 const Room = require("../models/roomModel");
 const Massage = require("../models/massageModel");
@@ -38,10 +37,7 @@ module.exports = (io) => {
       // =========================================
 
       const roomlist = await Room.find({
-        $or: [
-          { userOneID: userID },
-          { userTwoID: userID },
-        ],
+        $or: [{ userOneID: userID }, { userTwoID: userID }],
       });
 
       const friend = [];
@@ -50,8 +46,7 @@ module.exports = (io) => {
         const userOne = room.userOneID.toString();
         const userTwo = room.userTwoID.toString();
 
-        const friendID =
-          userOne === userID ? userTwo : userOne;
+        const friendID = userOne === userID ? userTwo : userOne;
 
         if (!friend.includes(friendID)) {
           friend.push(friendID);
@@ -102,9 +97,7 @@ module.exports = (io) => {
 
           socket.join(roomId);
 
-          console.log(
-            `User ${userID} joined room ${roomId}`
-          );
+          console.log(`User ${userID} joined room ${roomId}`);
         } catch (error) {
           console.error("Join room error:", error.message);
         }
@@ -129,8 +122,7 @@ module.exports = (io) => {
             return;
           }
 
-          const senderName = await User.findById(senderId)
-            .select("name");
+          const senderName = await User.findById(senderId).select("name");
 
           if (!senderName) return;
 
@@ -185,42 +177,45 @@ module.exports = (io) => {
             const updatedRoom = await Room.findByIdAndUpdate(
               roomId,
               { latestMessage: massage._id },
-              { new: true }
+              { new: true },
             ).populate("latestMessage");
 
             if (updatedRoom) {
-              io.to(updatedRoom.userOneID.toString())
-                .emit("room-update", updatedRoom);
+              io.to(updatedRoom.userOneID.toString()).emit(
+                "room-update",
+                updatedRoom,
+              );
 
-              io.to(updatedRoom.userTwoID.toString())
-                .emit("room-update", updatedRoom);
+              io.to(updatedRoom.userTwoID.toString()).emit(
+                "room-update",
+                updatedRoom,
+              );
             }
           }
 
           // =========================================
           // UPDATE GROUP
           // =========================================
-
           else {
             const group = await Groups.findById(roomId);
 
             if (group) {
-              const updatedGroup =
-                await Groups.findByIdAndUpdate(
-                  roomId,
-                  { latestMessage: massage._id },
-                  { new: true }
-                ).populate("latestMessage");
+              const updatedGroup = await Groups.findByIdAndUpdate(
+                roomId,
+                { latestMessage: massage._id },
+                { new: true },
+              ).populate("latestMessage");
 
               if (updatedGroup) {
                 updatedGroup.member.forEach((member) => {
-                  io.to(member.userID.toString())
-                    .emit("group-update", updatedGroup);
+                  io.to(member.userID.toString()).emit(
+                    "group-update",
+                    updatedGroup,
+                  );
                 });
               }
             }
           }
-
         } catch (error) {
           console.error("Send message error:", error.message);
         }
@@ -258,7 +253,7 @@ module.exports = (io) => {
             "User still online:",
             userID,
             "Connections:",
-            userSockets.size
+            userSockets.size,
           );
 
           return;
@@ -270,15 +265,11 @@ module.exports = (io) => {
         console.log("User offline:", userID);
 
         friend.forEach((friendID) => {
-          io.to(friendID).emit(
-            "statusOffline",
-            userID
-          );
+          io.to(friendID).emit("statusOffline", userID);
         });
 
         console.log("Online users:", [...onlineUsers.keys()]);
       });
-
     } catch (error) {
       console.error("Socket connection error:", error);
 

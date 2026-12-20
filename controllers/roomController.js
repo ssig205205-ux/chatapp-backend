@@ -42,14 +42,18 @@ const createRoom = async (req, res) => {
   }
   const userOne = await User.findById(userOneID);
   const userTwo = await User.findById(userTwoID);
-  const RoomName = `${userOne.name}&${userTwo.name}`;
-  const RoomName2 = `${userTwo.name}&${userOne.name}`;
   const existingRoom = await Room.findOne({
-    $or: [{ roomName: RoomName }, { roomName: RoomName2 }],
+    $or: [
+      { userOneID: userOne, userTwoID: userTwo },
+      { userOneID: userTwo, userTwoID: userOne },
+    ],
   });
   if (existingRoom) {
     return res.status(400).json({ message: "Room already exists" });
   }
+  const RoomName = `${userOne.name}&${userTwo.name}`;
+  
+
   try {
     const room = await Room.create({
       userOneID,
@@ -347,8 +351,8 @@ const blockList = async (req, res) => {
     const existingBlock = await Block.find({
       blockerId: userId,
     });
-    if(!existingBlock){
-      res.status(404).json({message: "NO Blocked User Found"})
+    if (!existingBlock) {
+      res.status(404).json({ message: "NO Blocked User Found" });
     }
     res.status(200).json(existingBlock);
   } catch (error) {
@@ -390,7 +394,7 @@ const addGroupMember = async (req, res) => {
     console.error(error);
     res.status(500).json({ message: "Server error" });
   }
-}
+};
 
 module.exports = {
   createRoom,

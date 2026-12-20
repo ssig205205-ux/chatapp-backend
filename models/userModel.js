@@ -35,7 +35,7 @@ userschema.statics.Singup = async function (name, email, password) {
   }
   const existedName = await this.findOne({ name });
   if (existedName) {
-    throw Error("Email already use");
+    throw Error("This Name already use");
   }
   if (!validator.isEmail(email)) {
     throw Error("Email is not valid");

@@ -115,6 +115,18 @@ const findUser = async (req, res) => {
         .status(422)
         .json({ message: "you cannot enter your own email" });
     }
+    const existingRoom = await Room.findOne({
+    $or: [
+      { userOneID: userId, userTwoID: findedUser },
+      { userOneID: findedUser, userTwoID: userId },
+    ],
+  });
+  if(existingRoom){
+     return res
+        .status(400)
+        .json({ message: "This room is already existed" });
+  }
+
     res.status(200).json(user);
   } catch (error) {
     res.status(400).json({ message: error.message });

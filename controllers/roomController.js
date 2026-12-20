@@ -49,7 +49,7 @@ const createRoom = async (req, res) => {
     ],
   });
   if (existingRoom) {
-    return res.status(400).json({ message: "Room already exists" });
+    return res.status(405).json({ message: "Room already exists" });
   }
   const RoomName = `${userOne.name}&${userTwo.name}`;
 

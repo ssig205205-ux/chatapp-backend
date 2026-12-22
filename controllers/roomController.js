@@ -99,7 +99,7 @@ const findUser = async (req, res) => {
     ) {
       return res
         .status(403)
-        .json({ message: "You have blocked this user", user: userCheck });
+        .json({user: userCheck });
     }
   }
 

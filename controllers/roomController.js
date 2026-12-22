@@ -93,15 +93,7 @@ const findUser = async (req, res) => {
       Blocked.blockerId === userId2.toString()
     ) {
       return res.status(403).json({ error: "You are blocked by this user" });
-    } else if (
-      Blocked.blockerId === userId1 &&
-      Blocked.blockId === userId2.toString()
-    ) {
-      return res
-        .status(403)
-        .json({user: userCheck });
-    }
-  }
+    } 
 
   try {
     const user = await User.findOne({ email }).select("-password");

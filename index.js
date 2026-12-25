@@ -5,7 +5,7 @@ const mongoose = require("mongoose");
 const dotenv = require("dotenv");
 dotenv.config();
 app.use(cors({
-  origin:[ "http://localhost:5173", "http://localhost:5174","http://localhost:4173" ],
+  origin:[ "http://localhost:5173", "http://localhost:5174","http://localhost:4173","https://chatter-green.vercel.app/" ],
   credentials: true
 }));
 const PORT = process.env.PORT;
@@ -35,7 +35,7 @@ app.use("/api", mRoute);
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin:[ "http://localhost:5173", "http://localhost:5174", "http://localhost:4173"],
+    origin:[ "http://localhost:5173", "http://localhost:5174", "http://localhost:4173","https://chatter-green.vercel.app/"],
     methods: ["GET", "POST"],
     credentials: true,
   },
